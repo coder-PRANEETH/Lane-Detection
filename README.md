@@ -8,18 +8,34 @@ The default runs the existing YOLOPv2 model and a **simulated encoder/motor**, s
 
 ## Run on a laptop
 
-Python 3.10 or newer:
+Use Python 3.10 or newer. The recordings, virtual environment, model weights and generated outputs are local files excluded from Git. Run these commands from the repository root.
 
 ```bash
-python -m venv .venv
-.venv/bin/pip install -r requirements.txt
-.venv/bin/python run.py --config config.json
+python3 -m venv .venv
+.venv/bin/python -m pip install --upgrade pip
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m unittest discover -s tests -q
+```
 
-# Override the source without editing the config:
+For the tested **Linux x86-64, Python 3.11, CUDA 13** setup, use [requirements-linux-py311.txt](requirements-linux-py311.txt) in place of `requirements.txt` above. It records the laptop environment, including PyTorch 2.14.0 and OpenCV 5.0.0.93. Use the [Pi instructions](docs/pi.md) for Hailo.
+
+### Restore the model and check a recording
+
+The default configuration expects `videos_lowres/road_video.mp4`. If you have a different recording, pass its path directly. To prepare low-resolution clips from originals in `videos/`, install FFmpeg and run `.venv/bin/python compress_videos.py`. Keep a separate copy of any original recordings.
+
+```bash
+# The first run needs internet access to fetch the weights.
+.venv/bin/python run.py videos_lowres/road_video.mp4 --device cpu --max-frames 3 --no-save
+sha256sum models/yolopv2.pt
+```
+
+The [YOLOPv2 V0.0.1 release](https://github.com/CAIC-AD/YOLOPv2/releases/download/V0.0.1/yolopv2.pt) is about 150 MiB. Its SHA-256 is `f2a8c8374203ae3e67ff9c184e931f763957de92a993b23269e4e721627f1f8c`. To restore the weights manually, save that file as `models/yolopv2.pt` and verify the checksum before running. The Hailo backend requires a separately compiled HEF.
+
+```bash
+.venv/bin/python run.py --config config.json
 .venv/bin/python run.py videos_lowres/near_hostel.mp4
 .venv/bin/python run.py videos_lowres             # every video in the folder
-.venv/bin/python run.py 0 --show                   # USB camera, simulated steering
-.venv/bin/python run.py videos_lowres/road_video.mp4 --device cpu --max-frames 30 --no-save
+.venv/bin/python run.py 0 --show                  # USB camera, simulated steering
 ```
 
 CUDA is selected when available; CPU is supported. Weights are downloaded to `models/yolopv2.pt` if absent. `--show` opens a preview; Q/Escape exits. Ctrl-C/SIGTERM, failures and normal completion close the controller and disable its motor output.
@@ -125,7 +141,7 @@ A held/lost lane, indicated obstacle, stale camera frame, invalid/stale angle, o
 .venv/bin/python scripts/test_videos.py
 ```
 
-The regression command runs **every frame** of `near_hostel.mp4`, `nmv_road.mp4`, `perfect_roada.mp4` and `road_video.mp4`, writes annotated videos/CSVs under `outputs/regression/`, checks decoded frame counts, finite outputs, rate limits, circular errors, motor bounds and fault disablement, and produces `report.json`. Use `--no-save` to skip only annotated video output. [Recorded results](docs/test_results.md) describe the completed run and its limits.
+The regression command needs all four local clips under `videos_lowres/`. It runs **every frame** of `near_hostel.mp4`, `nmv_road.mp4`, `perfect_roada.mp4` and `road_video.mp4`, writes annotated videos/CSVs under `outputs/regression/`, checks decoded frame counts, finite outputs, rate limits, circular errors, motor bounds and fault disablement, and produces `report.json`. Use `--no-save` to skip only annotated video output. [Recorded results](docs/test_results.md) describe the completed run and its limits.
 
 Tests also cover spikes, persistent changes, dropped lanes, variable timing, wraparound, sensor faults, serial sequences, resource cleanup, camera buffering and mocked Hailo tensors. These validate software behavior; there is no ground-truth lane annotation or physical Pi/motor test in this workspace.
 
